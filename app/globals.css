@@ -1,0 +1,63 @@
+/* ============================================================
+   Hibi — Value Model · design tokens
+   Copied from website globals.css v14.1 "Field Notes" (single
+   source of truth). Token-driven — never hardcode a hex or a
+   spacing value. The terminal feel here comes from density +
+   tabular-nums + sparklines, NOT a dark CRT: stays warm/white.
+   ============================================================ */
+
+/* ---- fonts (self-hosted) ---- */
+@font-face { font-family:'FoodDelicious'; src:url('/fonts/FoodDelicious-Regular.otf') format('opentype'); font-display:swap; }
+@font-face { font-family:'FoodDelicious Extrude'; src:url('/fonts/FoodDelicious-Extrude.otf') format('opentype'); font-display:swap; }
+@font-face { font-family:'FoodDelicious Script'; src:url('/fonts/FoodDeliciousScript.otf') format('opentype'); font-display:swap; }
+@font-face { font-family:'General Sans'; src:url('/fonts/GeneralSans-400.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:'General Sans'; src:url('/fonts/GeneralSans-500.woff2') format('woff2'); font-weight:500; font-display:swap; }
+@font-face { font-family:'General Sans'; src:url('/fonts/GeneralSans-600.woff2') format('woff2'); font-weight:600; font-display:swap; }
+
+:root{
+  /* color — white-first */
+  --snow:#ffffff; --paper:#f8f8f6; --paper-2:#eeeeec; --line:#e6e6e3; --mist:#dcdcd8;
+  --ink:#15141a; --ink-2:#42424a; --gray-s:#76756f;
+  /* four functional neons (desaturated) */
+  --sky:#52b6dd; --pink:#f079a6; --green:#4bc78f; --orange:#f5854a;
+  /* semantic: positive = green, negative = pink (warm red) */
+  --pos:#4bc78f; --neg:#f079a6; --warn:#f5854a;
+  /* spacing — 8px base */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s5:48px; --s6:64px; --s7:96px; --s8:128px; --s9:168px;
+  /* radii — iOS 26 continuous */
+  --r-s:12px; --r-m:18px; --r-l:24px; --r-xl:32px; --r-pill:999px;
+  /* elevation + motion */
+  --sh-1:0 1px 2px rgba(21,20,26,.04); --sh-2:0 8px 30px rgba(21,20,26,.07); --sh-3:0 24px 60px rgba(21,20,26,.10);
+  --ease:cubic-bezier(.32,.72,.28,1);
+  /* the one glass material (GLASS V4) */
+  --glass-bg:rgba(21,20,26,.03);
+  --glass-line:rgba(21,20,26,.06);
+  --glass-blur:blur(12px) saturate(1.6) brightness(1.06);
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+body{font-family:'General Sans',sans-serif;color:var(--ink);background:var(--snow);font-size:16px;line-height:1.5;font-weight:400;}
+a{color:inherit;}
+::selection{background:var(--green);color:var(--ink);}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:2px;}
+
+/* ===== type primitives ===== */
+.eyebrow{font-family:'General Sans',sans-serif;font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gray-s);}
+.title{font-family:'FoodDelicious','General Sans',sans-serif;font-weight:400;letter-spacing:0;line-height:1.02;color:var(--ink);text-wrap:balance;}
+.subtitle{font-family:'FoodDelicious Script','General Sans',sans-serif;font-style:normal;font-weight:400;line-height:1.3;color:var(--gray-s);}
+
+/* ===== terminal feel — density + tabular numerals ===== */
+.tnum{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;}
+.kpi-num{font-family:'FoodDelicious','General Sans',sans-serif;font-weight:400;font-variant-numeric:tabular-nums;line-height:1;letter-spacing:0;}
+.mono-num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;letter-spacing:.01em;}
+
+/* semantic numerics */
+.n-pos{color:var(--pos);}
+.n-neg{color:var(--neg);}
+
+/* ===== surfaces ===== */
+.card{background:var(--snow);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--sh-1);}
+.glass{background:var(--glass-bg);border:1px solid var(--glass-line);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45);border-radius:var(--r-l);}
