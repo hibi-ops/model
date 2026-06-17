@@ -66,7 +66,8 @@ export default function Page() {
               data-on={m === mode}
               onClick={() => setMode(m)}
             >
-              {t.aud[m]}
+              <span className="tab-t">{t.aud[m]}</span>
+              <span className="tab-sub">{t.audSub[m]}</span>
             </button>
           ))}
         </nav>

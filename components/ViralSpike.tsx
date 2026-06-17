@@ -87,6 +87,7 @@ export default function ViralSpike() {
           </span>
         )}
       </div>
+      <p className="read">{STR[lang].read.viral}</p>
 
       <div className="viral-compare">
         <div>
@@ -102,7 +103,10 @@ export default function ViralSpike() {
             {fmt0(tailRevisits)}{" "}
             <span className="viral-unit">{t.revisits}</span>
           </div>
-          <div className="viral-sub2">creator {fmtMoney(tailCreator)}</div>
+          <div className="viral-sub2">
+            {lang === "en" ? "Creator income " : "创作者收入 "}
+            {fmtMoney(tailCreator)}
+          </div>
         </div>
       </div>
 

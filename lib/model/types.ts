@@ -54,6 +54,8 @@ export interface VisitRow {
   hibiRevenue: number; // Hibi's share of commission
   perCustomerNet: number; // single-customer net contribution at this visit
   cumPerCustomerNet: number; // cumulative per-customer net through this visit
+  perCustomerNetIncremental: number; // net counting only the incremental (truly-new) share of margin
+  cumPerCustomerNetIncremental: number; // cumulative incremental-only net through this visit
 }
 
 export interface ModelResult {
@@ -71,9 +73,13 @@ export interface ModelResult {
   netTotal: number; // grossMarginTotal - merchantTotalCost
   netIncremental: number; // grossMarginIncremental - merchantTotalCost (the honest one)
   breakevenVisit: number | null; // first visit index where cum per-customer net >= 0
+  breakevenVisitIncremental: number | null; // breakeven counting only incremental margin
+  firstCostPerNew: number; // visit-1 all-in acquisition cost (commission + offer + fee)
+  effectiveRevisits: number; // avg revisits actually realised inside the window (≤ the slider's value)
 
   // creator
-  creatorRevenue: number; // first + revisit long tail
+  creatorRevenue: number; // first + revisit long tail (what the creator is actually paid)
+  creatorRevenueIncremental: number; // the share driven by truly-new visits (honesty caveat)
   creatorRevenuePerNewCustomer: number;
 
   // Hibi

@@ -19,21 +19,21 @@ export const TEMPLATES: Template[] = [
   // ---- merchant ----
   {
     id: "cold-coffee",
-    name: { en: "Cold-start café", zh: "新店 · 咖啡" },
+    name: { en: "Cold-start café", zh: "新店冷启动 · 咖啡" },
     mode: "merchant",
     industry: "coffee",
     patch: { lockedNewCustomers: 14, revisitsPerCustomer: 1.6 },
   },
   {
     id: "busy-bakery",
-    name: { en: "Busy bakery", zh: "旺铺 · 烘焙" },
+    name: { en: "Established bakery", zh: "成熟门店 · 烘焙" },
     mode: "merchant",
     industry: "coffee",
     patch: { avgCheck: 18, lockedNewCustomers: 30, revisitsPerCustomer: 2.8 },
   },
   {
     id: "weekend-restaurant",
-    name: { en: "Weekend dinner rush", zh: "周末 · 餐厅" },
+    name: { en: "Weekend peak · restaurant", zh: "周末高峰 · 餐厅" },
     mode: "merchant",
     industry: "restaurant",
     patch: { lockedNewCustomers: 40, revisitsPerCustomer: 1.8 },
@@ -54,7 +54,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "loyal-salon",
-    name: { en: "Loyal salon", zh: "熟客 · 美发" },
+    name: { en: "High-retention salon", zh: "高复访 · 美发" },
     mode: "merchant",
     industry: "beauty",
     patch: { lockedNewCustomers: 18, revisitsPerCustomer: 2.2 },
@@ -75,21 +75,21 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "viral",
-    name: { en: "Gone viral", zh: "突然爆款 · 餐厅" },
+    name: { en: "Demand surge · restaurant", zh: "突发流量 · 餐厅" },
     mode: "merchant",
     industry: "restaurant",
     patch: { lockedNewCustomers: 130, revisitsPerCustomer: 1.5 },
   },
   {
     id: "tight-budget",
-    name: { en: "Tight budget, capped", zh: "紧预算 · 上限护栏" },
+    name: { en: "Budget-capped", zh: "预算受限 · 启用上限" },
     mode: "merchant",
     industry: "coffee",
     patch: { lockedNewCustomers: 40, revisitsPerCustomer: 2.5, budgetCap: 150 },
   },
   {
     id: "winter",
-    name: { en: "Slow winter (stress)", zh: "寒冬 · 咖啡（压力）" },
+    name: { en: "Off-season · café", zh: "淡季承压 · 咖啡" },
     mode: "merchant",
     industry: "coffee",
     patch: {
@@ -103,14 +103,14 @@ export const TEMPLATES: Template[] = [
   // ---- investor ----
   {
     id: "investor-base",
-    name: { en: "Investor · base case", zh: "投资人 · 中性" },
+    name: { en: "Investor · base case", zh: "投资人 · 中性情景" },
     mode: "investor",
     industry: "coffee",
     patch: {},
   },
   {
     id: "investor-bear",
-    name: { en: "Investor · bear case", zh: "投资人 · 悲观" },
+    name: { en: "Investor · conservative case", zh: "投资人 · 保守情景" },
     mode: "investor",
     industry: "coffee",
     patch: { revisitsPerCustomer: 1.0, incFirst: 0.6, incRevisit: 0.25 },
@@ -119,7 +119,7 @@ export const TEMPLATES: Template[] = [
   // ---- creator ----
   {
     id: "creator-fulltime",
-    name: { en: "Creator · going full-time", zh: "博主 · 全职冲" },
+    name: { en: "Creator · full-time", zh: "创作者 · 全职" },
     mode: "creator",
     industry: "restaurant",
     patch: { revisitsPerCustomer: 2.0 },
@@ -128,7 +128,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "creator-side",
-    name: { en: "Creator · side hustle", zh: "博主 · 副业" },
+    name: { en: "Creator · part-time", zh: "创作者 · 兼职" },
     mode: "creator",
     industry: "coffee",
     patch: {},

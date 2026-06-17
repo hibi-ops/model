@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useModel } from "@/lib/store";
+import { useModel, windowToMaxVisits } from "@/lib/store";
+import { retentionFromAvgRevisits } from "@/lib/model/engine";
 import { INDUSTRY_PRESETS } from "@/lib/model/presets";
 import { STR } from "@/lib/i18n";
 import { fmt0, fmtMoney, fmtPct } from "@/lib/format";
@@ -10,7 +11,6 @@ import { Dial, SegMini } from "./ui";
 import type { Industry } from "@/lib/model/types";
 
 const INDUSTRIES = Object.keys(INDUSTRY_PRESETS) as Industry[];
-// short industry labels per lang
 const IND_LABEL: Record<string, Record<Industry, string>> = {
   en: {
     coffee: "Coffee",
@@ -21,9 +21,10 @@ const IND_LABEL: Record<string, Record<Industry, string>> = {
   zh: { coffee: "咖啡", restaurant: "餐厅", beauty: "美甲", fitness: "健身" },
 };
 
+type GroupKey = "biz" | "acq" | "repeat" | "pricing" | "assume" | "budget";
+
 export default function Rail() {
   const {
-    mode,
     lang,
     industry,
     inputs,
@@ -35,15 +36,28 @@ export default function Rail() {
     setBudgetOn,
     load,
   } = useModel();
-  const [adv, setAdv] = useState(false);
-  const t = STR[lang];
-  const c = t.ctl;
+  const [open, setOpen] = useState<Record<string, boolean>>({
+    biz: true,
+    acq: true,
+    repeat: true,
+  });
+  const c = STR[lang].ctl;
+  const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+
+  // revisits the window actually realises (≤ the slider's uncapped average) —
+  // surfaces the window↔revisits link so the two no longer silently contradict.
+  const rr = retentionFromAvgRevisits(inputs.revisitsPerCustomer);
+  const maxV = windowToMaxVisits(inputs.passWindowDays);
+  let effRevisits = 0;
+  for (let k = 2; k <= maxV; k++) effRevisits += Math.pow(rr, k - 1);
+  const revSub = `${c.revisits_sub} · ${c.revisits_eff(effRevisits.toFixed(1))}`;
 
   const dAvg = (
     <Dial
       key="avg"
       label={c.avgCheck}
       hint={c.avgCheck_h}
+      subhint={c.avgCheck_sub}
       value={inputs.avgCheck}
       min={5}
       max={200}
@@ -60,11 +74,40 @@ export default function Rail() {
       }
     />
   );
+  const dCogs = (
+    <Dial
+      key="cogs"
+      label={c.cogs}
+      hint={c.cogs_h}
+      subhint={c.cogs_sub}
+      value={inputs.cogsPct}
+      min={0}
+      max={0.7}
+      step={0.01}
+      display={fmtPct(inputs.cogsPct, 0)}
+      onChange={(v) => patch({ cogsPct: v })}
+    />
+  );
+  const dNew = (
+    <Dial
+      key="new"
+      label={c.newCustomers}
+      hint={c.newCustomers_h + " " + c.newCustomers_d}
+      subhint={c.newCustomers_sub}
+      value={inputs.lockedNewCustomers ?? 24}
+      min={1}
+      max={150}
+      step={1}
+      display={fmt0(inputs.lockedNewCustomers ?? 24)}
+      onChange={setNewCustomers}
+    />
+  );
   const dDisc = (
     <Dial
       key="disc"
       label={c.discount}
       hint={c.discount_h}
+      subhint={c.discount_sub}
       value={inputs.discountCurve[0]}
       min={0}
       max={Math.round(inputs.avgCheck)}
@@ -75,24 +118,12 @@ export default function Rail() {
       }
     />
   );
-  const dNew = (
-    <Dial
-      key="new"
-      label={c.newCustomers}
-      hint={c.newCustomers_h}
-      value={inputs.lockedNewCustomers ?? 24}
-      min={1}
-      max={150}
-      step={1}
-      display={fmt0(inputs.lockedNewCustomers ?? 24)}
-      onChange={setNewCustomers}
-    />
-  );
   const dRev = (
     <Dial
       key="rev"
       label={c.revisits}
       hint={c.revisits_h}
+      subhint={revSub}
       assumption
       value={inputs.revisitsPerCustomer}
       min={0}
@@ -102,38 +133,29 @@ export default function Rail() {
       onChange={(v) => patch({ revisitsPerCustomer: v })}
     />
   );
-  const dIncF = (
-    <Dial
-      key="incf"
-      label={c.incFirst}
-      hint={c.incFirst_h}
-      assumption
-      value={inputs.incFirst}
-      min={0}
-      max={1}
-      step={0.05}
-      display={fmtPct(inputs.incFirst, 0)}
-      onChange={(v) => patch({ incFirst: v })}
-    />
-  );
-  const dIncR = (
-    <Dial
-      key="incr"
-      label={c.incRevisit}
-      hint={c.incRevisit_h}
-      assumption
-      value={inputs.incRevisit}
-      min={0}
-      max={1}
-      step={0.05}
-      display={fmtPct(inputs.incRevisit, 0)}
-      onChange={(v) => patch({ incRevisit: v })}
-    />
+  const dWindow = (
+    <div className="dial" key="win" title={c.window_h}>
+      <div className="dial-head">
+        <span className="dial-label">{c.window}</span>
+        <span className="dial-val">
+          {inputs.passWindowDays}
+          {c.unit_days}
+        </span>
+      </div>
+      <SegMini
+        value={inputs.passWindowDays}
+        onChange={(v) => patch({ passWindowDays: v })}
+        options={[7, 30, 60, 90].map((d) => ({ label: String(d), value: d }))}
+      />
+      <p className="dial-sub">{c.window_sub}</p>
+    </div>
   );
   const dTakeF = (
     <Dial
       key="tf"
       label={c.takeFirst}
+      hint={c.takeFirst_h}
+      subhint={c.takeFirst_sub}
       value={inputs.takeCurve[0]}
       min={0.1}
       max={0.4}
@@ -148,6 +170,8 @@ export default function Rail() {
     <Dial
       key="tr"
       label={c.takeRevisit}
+      hint={c.takeRevisit_h}
+      subhint={c.takeRevisit_sub}
       value={inputs.takeCurve[1] ?? 0.1}
       min={0.05}
       max={Math.min(0.2, inputs.takeCurve[0])}
@@ -165,6 +189,7 @@ export default function Rail() {
       key="pool"
       label={c.pool}
       hint={c.pool_h}
+      subhint={c.pool_sub}
       value={inputs.poolSplitCreatorFirst}
       min={0.5}
       max={0.9}
@@ -173,35 +198,6 @@ export default function Rail() {
       onChange={(v) =>
         patch({ poolSplitCreatorFirst: v, poolSplitCreatorRevisit: v })
       }
-    />
-  );
-  const dWindow = (
-    <div className="dial" key="win">
-      <div className="dial-head">
-        <span className="dial-label">{c.window}</span>
-        <span className="dial-val">
-          {inputs.passWindowDays}
-          {c.unit_days}
-        </span>
-      </div>
-      <SegMini
-        value={inputs.passWindowDays}
-        onChange={(v) => patch({ passWindowDays: v })}
-        options={[7, 30, 60, 90].map((d) => ({ label: String(d), value: d }))}
-      />
-    </div>
-  );
-  const dCogs = (
-    <Dial
-      key="cogs"
-      label={c.cogs}
-      hint={c.cogs_h}
-      value={inputs.cogsPct}
-      min={0}
-      max={0.7}
-      step={0.01}
-      display={fmtPct(inputs.cogsPct, 0)}
-      onChange={(v) => patch({ cogsPct: v })}
     />
   );
   const dFee = (
@@ -217,7 +213,104 @@ export default function Rail() {
           { label: c.feeRollup, value: "monthly-rollup" },
         ]}
       />
+      <p className="dial-sub">{c.fee_sub}</p>
     </div>
+  );
+  const dIncF = (
+    <Dial
+      key="incf"
+      label={c.incFirst}
+      hint={c.incFirst_h}
+      subhint={c.incFirst_sub}
+      assumption
+      value={inputs.incFirst}
+      min={0}
+      max={1}
+      step={0.05}
+      display={fmtPct(inputs.incFirst, 0)}
+      onChange={(v) => patch({ incFirst: v })}
+    />
+  );
+  const dIncR = (
+    <Dial
+      key="incr"
+      label={c.incRevisit}
+      hint={c.incRevisit_h}
+      subhint={c.incRevisit_sub}
+      assumption
+      value={inputs.incRevisit}
+      min={0}
+      max={1}
+      step={0.05}
+      display={fmtPct(inputs.incRevisit, 0)}
+      onChange={(v) => patch({ incRevisit: v })}
+    />
+  );
+  const dCreators = (
+    <Dial
+      key="cr"
+      label={c.f_creators}
+      subhint={c.f_creators_sub}
+      value={inputs.creators}
+      min={1}
+      max={20}
+      step={1}
+      display={fmt0(inputs.creators)}
+      onChange={(v) => setFunnel("creators", v)}
+    />
+  );
+  const dPosts = (
+    <Dial
+      key="po"
+      label={c.f_posts}
+      subhint={c.f_posts_sub}
+      value={inputs.postsPerCreator}
+      min={1}
+      max={10}
+      step={1}
+      display={fmt0(inputs.postsPerCreator)}
+      onChange={(v) => setFunnel("postsPerCreator", v)}
+    />
+  );
+  const dReach = (
+    <Dial
+      key="re"
+      label={c.f_reach}
+      subhint={c.f_reach_sub}
+      value={inputs.reachPerPost}
+      min={500}
+      max={20000}
+      step={500}
+      display={fmt0(inputs.reachPerPost)}
+      onChange={(v) => setFunnel("reachPerPost", v)}
+    />
+  );
+  const dClaim = (
+    <Dial
+      key="cl"
+      label={c.f_claim}
+      subhint={c.f_claim_sub}
+      value={inputs.claimRate}
+      min={0}
+      max={0.1}
+      step={0.005}
+      display={fmtPct(inputs.claimRate)}
+      onChange={(v) => setFunnel("claimRate", v)}
+    />
+  );
+  const dShow = (
+    <Dial
+      key="sh"
+      label={c.f_show}
+      subhint={c.f_show_sub}
+      assumption
+      value={inputs.claimToFirstVisit}
+      min={0}
+      max={0.5}
+      step={0.01}
+      display={fmtPct(inputs.claimToFirstVisit)}
+      onChange={(v) => setFunnel("claimToFirstVisit", v)}
+    />
   );
   const dBudget = (
     <div key="budget">
@@ -242,131 +335,33 @@ export default function Rail() {
       )}
     </div>
   );
-  const funnel = (
-    <div key="funnel">
-      <p className="rail-grp">{c.group_funnel}</p>
-      <Dial
-        label={c.f_creators}
-        value={inputs.creators}
-        min={1}
-        max={20}
-        step={1}
-        display={fmt0(inputs.creators)}
-        onChange={(v) => setFunnel("creators", v)}
-      />
-      <Dial
-        label={c.f_posts}
-        value={inputs.postsPerCreator}
-        min={1}
-        max={10}
-        step={1}
-        display={fmt0(inputs.postsPerCreator)}
-        onChange={(v) => setFunnel("postsPerCreator", v)}
-      />
-      <Dial
-        label={c.f_reach}
-        value={inputs.reachPerPost}
-        min={500}
-        max={20000}
-        step={500}
-        display={fmt0(inputs.reachPerPost)}
-        onChange={(v) => setFunnel("reachPerPost", v)}
-      />
-      <Dial
-        label={c.f_claim}
-        value={inputs.claimRate}
-        min={0}
-        max={0.1}
-        step={0.005}
-        display={fmtPct(inputs.claimRate)}
-        onChange={(v) => setFunnel("claimRate", v)}
-      />
-      <Dial
-        label={c.f_show}
-        assumption
-        value={inputs.claimToFirstVisit}
-        min={0}
-        max={0.5}
-        step={0.01}
-        display={fmtPct(inputs.claimToFirstVisit)}
-        onChange={(v) => setFunnel("claimToFirstVisit", v)}
-      />
-    </div>
+
+  const funnelNote = (
+    <p className="rail-note" key="funnel-note">
+      {c.funnel_d}
+    </p>
   );
 
-  const primary: ReactNode =
-    mode === "merchant"
-      ? [dAvg, dDisc, dNew, dRev]
-      : mode === "investor"
-        ? [dRev, dIncF, dIncR, dTakeF]
-        : [dAvg, dNew, dRev, dPool];
-
-  const advanced: ReactNode =
-    mode === "merchant"
-      ? [
-          <div key="a">
-            <p className="rail-grp">{c.group_honest}</p>
-            {dIncF}
-            {dIncR}
-          </div>,
-          <div key="b">
-            <p className="rail-grp">{c.group_pricing}</p>
-            {dTakeF}
-            {dTakeR}
-            {dPool}
-            {dWindow}
-          </div>,
-          funnel,
-          <div key="d">
-            <p className="rail-grp">{c.group_cost}</p>
-            {dCogs}
-            {dFee}
-            {dBudget}
-          </div>,
-        ]
-      : mode === "investor"
-        ? [
-            <div key="a">
-              <p className="rail-grp">{c.group_pricing}</p>
-              {dTakeR}
-              {dPool}
-              {dWindow}
-            </div>,
-            <div key="b">
-              <p className="rail-grp">{c.group_basics}</p>
-              {dAvg}
-              {dDisc}
-              {dNew}
-            </div>,
-            funnel,
-            <div key="d">
-              <p className="rail-grp">{c.group_cost}</p>
-              {dCogs}
-              {dFee}
-              {dBudget}
-            </div>,
-          ]
-        : [
-            <div key="a">
-              <p className="rail-grp">{c.group_pricing}</p>
-              {dTakeF}
-              {dTakeR}
-              {dWindow}
-            </div>,
-            <div key="b">
-              <p className="rail-grp">{c.group_honest}</p>
-              {dIncF}
-              {dIncR}
-              {dDisc}
-            </div>,
-            funnel,
-            <div key="d">
-              <p className="rail-grp">{c.group_cost}</p>
-              {dCogs}
-              {dFee}
-              {dBudget}
-            </div>,
-          ];
+  const GROUPS: { key: GroupKey; dials: ReactNode[] }[] = [
+    { key: "biz", dials: [dAvg, dCogs] },
+    { key: "acq", dials: [dNew, dDisc] },
+    { key: "repeat", dials: [dRev, dWindow] },
+    { key: "pricing", dials: [dTakeF, dTakeR, dPool, dFee] },
+    {
+      key: "assume",
+      dials: [
+        dIncF,
+        dIncR,
+        funnelNote,
+        dCreators,
+        dPosts,
+        dReach,
+        dClaim,
+        dShow,
+      ],
+    },
+    { key: "budget", dials: [dBudget] },
+  ];
 
   return (
     <aside className="rail">
@@ -379,7 +374,7 @@ export default function Rail() {
         }}
       >
         <option value="">
-          {lang === "en" ? "Load a scenario…" : "载入一个场景…"}
+          {lang === "en" ? "Load a preset scenario…" : "载入预设情景…"}
         </option>
         {TEMPLATES.map((tp) => (
           <option key={tp.id} value={tp.id}>
@@ -388,10 +383,6 @@ export default function Rail() {
         ))}
       </select>
 
-      <div className="rail-id">
-        <h2>{t.aud[mode]}</h2>
-        <p>{t.audSub[mode]}</p>
-      </div>
       <div className="rail-chips">
         {INDUSTRIES.map((id) => (
           <button
@@ -404,15 +395,30 @@ export default function Rail() {
           </button>
         ))}
       </div>
-      {primary}
-      <button
-        type="button"
-        className="adv-toggle"
-        onClick={() => setAdv((v) => !v)}
-      >
-        {adv ? t.fewer + " ↑" : t.more + " ↓"}
-      </button>
-      {adv && <div>{advanced}</div>}
+
+      {GROUPS.map((g) => {
+        const gi = c.groups[g.key];
+        const isOpen = !!open[g.key];
+        return (
+          <div className="cat" key={g.key}>
+            <button
+              type="button"
+              className="cat-head"
+              data-open={isOpen}
+              onClick={() => toggle(g.key)}
+            >
+              <span className="cat-tt">
+                <span className="cat-t">{gi.t}</span>
+                <span className="cat-d">{gi.d}</span>
+              </span>
+              <span className="cat-chev">{isOpen ? "−" : "+"}</span>
+            </button>
+            {isOpen && <div className="cat-body">{g.dials}</div>}
+          </div>
+        );
+      })}
+
+      <p className="rail-legend">{c.pencil_legend}</p>
     </aside>
   );
 }

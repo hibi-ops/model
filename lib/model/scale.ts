@@ -12,6 +12,64 @@ export interface ScaleInputs {
   annualChurn: number; // share of active stores lost per year
   rampFirstYear: number; // a new store earns this fraction of full in its first year
   years: number;
+  cityCorridors: number; // commercial corridors in the target city (NYC ≈ 200+)
+}
+
+export interface CityCeiling {
+  shops: number; // every shop across every corridor
+  gmvAnnual: number; // total in-store spend that pool moves per year
+  hibiAnnual: number; // Hibi revenue if it took its blended rate across the whole pool
+}
+
+/** One-city proof ceiling: full coverage of a single city's corridors at steady
+ *  state (no ramp, no growth drag). The de-risked first market the national
+ *  story repeats — Hibi's own revenue, not the GMV pool, is the figure. */
+export function cityCeiling(inp: ScaleInputs): CityCeiling {
+  const shops = inp.cityCorridors * inp.storesPerStreet;
+  return {
+    shops,
+    gmvAnnual: shops * inp.perStoreGmvMonthly * 12,
+    hibiAnnual: shops * inp.perStoreHibiMonthly * 12,
+  };
+}
+
+/** The national in-store spend pool Hibi reroutes, and the Hibi-revenue ceiling
+ *  at full coverage. Pure arithmetic on the proven single-store unit — the GMV
+ *  pool is the headline (spend Hibi takes a rate on), never claimed as revenue. */
+export function nationalCeiling(
+  perStoreHibiMonthly: number,
+  perStoreGmvMonthly: number,
+  usStorefronts: number,
+): { gmvAnnual: number; hibiAnnual: number } {
+  return {
+    gmvAnnual: usStorefronts * perStoreGmvMonthly * 12,
+    hibiAnnual: usStorefronts * perStoreHibiMonthly * 12,
+  };
+}
+
+export interface PenetrationRung {
+  pen: number; // share of US storefronts captured
+  hibiAnnual: number; // Hibi revenue at that penetration
+  gmvAnnual: number; // in-store spend pool at that penetration
+}
+
+/** The figure a VC underwrites: Hibi revenue at a band of market-share beliefs.
+ *  Each rung = penetration × storefronts × per-store unit. Honest range, not a
+ *  cherry-picked point. */
+export function penetrationLadder(
+  perStoreHibiMonthly: number,
+  perStoreGmvMonthly: number,
+  usStorefronts: number,
+  pens: number[] = [0.01, 0.03, 0.05, 0.1],
+): PenetrationRung[] {
+  return pens.map((pen) => {
+    const shops = usStorefronts * pen;
+    return {
+      pen,
+      hibiAnnual: shops * perStoreHibiMonthly * 12,
+      gmvAnnual: shops * perStoreGmvMonthly * 12,
+    };
+  });
 }
 
 export interface ScaleYear {
@@ -60,9 +118,9 @@ const BAND_DELTA: Record<
   Band,
   { dStreets: number; dChurn: number; dRamp: number }
 > = {
-  low: { dStreets: -1, dChurn: 0.07, dRamp: -0.15 },
+  low: { dStreets: -2, dChurn: 0.07, dRamp: -0.15 },
   base: { dStreets: 0, dChurn: 0, dRamp: 0 },
-  high: { dStreets: 1, dChurn: -0.07, dRamp: 0.15 },
+  high: { dStreets: 3, dChurn: -0.08, dRamp: 0.2 },
 };
 
 /** Project a band by nudging the growth/churn/ramp assumptions. */

@@ -1,11 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import { useModel } from "@/lib/store";
 import type { ModelResult } from "@/lib/model/types";
 import { STR } from "@/lib/i18n";
 import { fmtMoney, fmt0, fmtPct, fmtX, fmtBig } from "@/lib/format";
-import { projectScale, projectBand, type ScaleInputs } from "@/lib/model/scale";
-import { traditionalChannels } from "@/lib/model/compare";
+import {
+  projectScale,
+  projectBand,
+  cityCeiling,
+  nationalCeiling,
+  type ScaleInputs,
+} from "@/lib/model/scale";
 import { Dial } from "./ui";
 import StressLab from "./StressLab";
 import ViralSpike from "./ViralSpike";
@@ -13,21 +19,19 @@ import Fraud from "./Fraud";
 import Competition from "./Competition";
 
 export default function Investor({ result: r }: { result: ModelResult }) {
-  const {
-    lang,
-    inputs,
-    scale,
-    patchScale,
-    applyScenario,
-    clickToVisit,
-    setClickToVisit,
-  } = useModel();
+  const { lang, inputs, scale, patchScale, applyScenario } = useModel();
   const ti = STR[lang].investor;
   const ts = STR[lang].scale;
-  const tv = STR[lang].vs;
   const c = STR[lang].ctl;
+  const tt = STR[lang];
+  const [adv, setAdv] = useState(false);
+  const [scen, setScen] = useState<"low" | "base" | "high">("base");
+  const runScenario = (k: "low" | "base" | "high") => {
+    setScen(k);
+    applyScenario(k);
+  };
 
-  // scaling
+  // one-city build path (the bottom rung — proof, not headline)
   const sc: ScaleInputs = {
     ...scale,
     perStoreHibiMonthly: r.hibiRevenue,
@@ -36,81 +40,61 @@ export default function Investor({ result: r }: { result: ModelResult }) {
   const mid = projectScale(sc);
   const low = projectBand(sc, "low");
   const high = projectBand(sc, "high");
-  const lastMid = mid[mid.length - 1];
   const maxVal = Math.max(...high.map((y) => y.hibiAnnual), 1);
+  const ceil = cityCeiling(sc); // one-city full-coverage ceiling (demoted to a tag)
 
-  // vs ads
-  const budget = r.merchantTotalCost;
-  const channels = traditionalChannels(budget, clickToVisit);
-  const hibiCostPerVisit =
-    r.newCustomers > 0 ? (r.rows[0]?.merchantCost ?? 0) / r.newCustomers : 0;
-  const maxCost = Math.max(
-    hibiCostPerVisit,
-    ...channels.map((c2) => c2.costPerVisit),
-    1,
-  );
+  // the headline: the national in-store spend pool Hibi reroutes
+  const national = nationalCeiling(r.hibiRevenue, r.gmv, scale.usStorefronts);
+
+  // the underwritable number: Hibi revenue at the chosen market penetration
+  const penShops = scale.penetration * scale.usStorefronts;
+  const penHibi = penShops * r.hibiRevenue * 12;
+  const penPool = penShops * r.gmv * 12;
 
   return (
     <>
+      {/* RUNG 1 — the pool Hibi reroutes (headline) */}
+      <section className="beat invest-hero">
+        <p className="beat-eye">{ti.hero_eyebrow}</p>
+        <p className="invest-num">
+          <span className="invest-big">{fmtBig(national.gmvAnnual)}</span>
+          <span className="invest-unit">{ti.hero_unit}</span>
+        </p>
+        <p className="invest-pre">{ti.hero_pre}</p>
+        <p className="invest-take">{ti.hero_take}</p>
+        <p className="invest-sub">{ti.hero_sub}</p>
+      </section>
+
+      {/* RUNG 2 — the figure a VC underwrites: penetration band */}
       <section className="beat">
-        <div className="kstats">
-          <KStat n={fmtMoney(r.gmv)} l={ti.k_gmv} hint={ti.k_gmv_h} />
-          <KStat n={fmtMoney(r.hibiRevenue)} l={ti.k_hibi} accent />
-          <KStat
-            n={fmtPct(r.blendedTakePct)}
-            l={ti.k_take}
-            hint={ti.k_take_h}
+        <p className="beat-eye">{ti.pen_eyebrow}</p>
+        <h2 className="beat-h">{ti.pen_title}</h2>
+        <p className="invest-num" style={{ marginTop: 18 }}>
+          <span className="invest-big fig-accent">{fmtBig(penHibi)}</span>
+          <span className="invest-unit">{ti.hero_unit_rev}</span>
+        </p>
+        <p className="pen-lead">
+          {ti.pen_lead(
+            fmtPct(scale.penetration, scale.penetration < 0.01 ? 1 : 0),
+            fmtBig(penHibi),
+            fmtBig(penPool),
+          )}
+        </p>
+        <div className="dial-inline" style={{ maxWidth: 380 }}>
+          <Dial
+            label={ti.pen_dial}
+            subhint={ti.pen_dial_sub}
+            assumption
+            value={scale.penetration}
+            min={0.005}
+            max={0.15}
+            step={0.005}
+            display={fmtPct(scale.penetration, 1)}
+            onChange={(v) => patchScale({ penetration: v })}
           />
-          <KStat n={fmtMoney(r.creatorRevenue)} l={ti.k_creator} />
         </div>
-      </section>
 
-      <section className="beat">
-        <div className="scen-top">
-          <div>
-            <p className="beat-eye">{ti.scen_eyebrow}</p>
-            <h2 className="beat-h">{ti.scen_title}</h2>
-          </div>
-          <div className="scen-big">{ti.scen_big(fmtX(r.dollarReturn))}</div>
-        </div>
-        <div className="scen-btns">
-          <button type="button" onClick={() => applyScenario("low")}>
-            {ti.scen_bear}
-          </button>
-          <button type="button" onClick={() => applyScenario("base")}>
-            {ti.scen_base}
-          </button>
-          <button type="button" onClick={() => applyScenario("high")}>
-            {ti.scen_bull}
-          </button>
-        </div>
-        <p className="scen-read">
-          {ti.scen_read(
-            inputs.revisitsPerCustomer.toFixed(1),
-            fmtPct(inputs.incFirst, 0),
-            fmtPct(inputs.incRevisit, 0),
-          )}
-        </p>
-      </section>
-
-      <section className="beat">
-        <p className="beat-eye">{ts.eyebrow}</p>
-        <h2 className="beat-h">{ts.title}</h2>
-        <p className="scale-headline">
-          {ts.headline(
-            lastMid.year,
-            fmt0(lastMid.streets),
-            fmt0(lastMid.activeStores),
-            "",
-          )}
-          <span className="scale-hi">{fmtBig(lastMid.hibiAnnual)}</span>
-          <span className="scale-range">
-            {ts.range(
-              fmtBig(low[low.length - 1].hibiAnnual),
-              fmtBig(high[high.length - 1].hibiAnnual),
-            )}
-          </span>
-        </p>
+        <p className="build-lead">{ti.build_lead}</p>
         <div className="years">
           {mid.map((y, i) => {
             const h = (y.hibiAnnual / maxVal) * 100;
@@ -136,9 +120,31 @@ export default function Investor({ result: r }: { result: ModelResult }) {
             );
           })}
         </div>
-        <div className="dial-inline">
+        <p className="read">{tt.read.scale}</p>
+        <p className="proof-tag">{ti.proof_tag(fmtBig(ceil.hibiAnnual))}</p>
+      </section>
+
+      {/* RUNG 3 — the unit beneath it */}
+      <section className="beat">
+        <p className="invest-klead">{ti.k_lead}</p>
+        <div className="kstats">
+          <div title={ti.k_gmv_h}>
+            <div className="kstat-num kstat-sm">{fmtMoney(r.gmv)}</div>
+            <div className="kstat-lab">{ti.k_gmv}</div>
+            <div className="kstat-tag">{ti.k_gmv_tag}</div>
+          </div>
+          <KStat n={fmtMoney(r.hibiRevenue)} l={ti.k_hibi} accent />
+          <KStat
+            n={fmtPct(r.blendedTakePct)}
+            l={ti.k_take}
+            hint={ti.k_take_h}
+          />
+          <KStat n={fmtMoney(r.creatorRevenue)} l={ti.k_creator} />
+        </div>
+        <div className="dial-inline" style={{ marginTop: 28 }}>
           <Dial
             label={c.s_perStreet}
+            assumption
             value={scale.storesPerStreet}
             min={10}
             max={80}
@@ -148,6 +154,7 @@ export default function Investor({ result: r }: { result: ModelResult }) {
           />
           <Dial
             label={c.s_newStreets}
+            assumption
             value={scale.streetsPerYear}
             min={1}
             max={10}
@@ -168,6 +175,7 @@ export default function Investor({ result: r }: { result: ModelResult }) {
           />
           <Dial
             label={c.s_years}
+            assumption
             value={scale.years}
             min={3}
             max={7}
@@ -176,52 +184,97 @@ export default function Investor({ result: r }: { result: ModelResult }) {
             onChange={(v) => patchScale({ years: v })}
           />
         </div>
-        <p className="note">{ts.note(Math.round(scale.rampFirstYear * 100))}</p>
       </section>
 
-      <StressLab />
+      {/* moat */}
+      <section className="beat">
+        <p className="beat-eye">{ti.moat_eyebrow}</p>
+        <h2 className="beat-h">{ti.moat_title}</h2>
+        <div className="moat-grid">
+          <div className="moat-cell">
+            <div className="moat-val moat-rent">{ti.moat_a_val}</div>
+            <div className="moat-lab">{ti.moat_a_lab}</div>
+            <div className="moat-sub">{ti.moat_a_sub}</div>
+          </div>
+          <div className="moat-cell">
+            <div className="moat-val fig-accent">{ti.moat_b_val}</div>
+            <div className="moat-lab">{ti.moat_b_lab}</div>
+            <div className="moat-sub">{ti.moat_b_sub}</div>
+          </div>
+        </div>
+        <p className="lead" style={{ marginTop: 18 }}>
+          {ti.moat_body}
+        </p>
+      </section>
 
-      <ViralSpike />
-
-      <Fraud result={r} />
-
+      {/* competition — the moat under attack (promoted from advanced) */}
       <Competition result={r} />
 
+      {/* scenarios — sensitivity */}
       <section className="beat">
-        <p className="beat-eye">{tv.inv_eyebrow}</p>
-        <h2 className="beat-h">{tv.inv_title}</h2>
-        <div className="dial-inline" style={{ maxWidth: 360 }}>
-          <Dial
-            label={tv.inv_dial}
-            hint={tv.inv_dial_h}
-            assumption
-            value={clickToVisit}
-            min={0.01}
-            max={0.12}
-            step={0.005}
-            display={fmtPct(clickToVisit)}
-            onChange={setClickToVisit}
-          />
+        <div className="scen-top">
+          <div>
+            <p className="beat-eye">{ti.scen_eyebrow}</p>
+            <h2 className="beat-h">{ti.scen_title}</h2>
+          </div>
+          <div className="scen-big">{ti.scen_big(fmtX(r.dollarReturn))}</div>
         </div>
-        <div className="cbars">
-          <CBar
-            label="Hibi"
-            value={hibiCostPerVisit}
-            max={maxCost}
-            tag={tv.tag_hibi}
-            best
-          />
-          {channels.map((ch) => (
-            <CBar
-              key={ch.key}
-              label={ch.label}
-              value={ch.costPerVisit}
-              max={maxCost}
-              tag={tv.tag_ad}
-            />
-          ))}
+        <div className="scen-btns">
+          <button
+            type="button"
+            data-on={scen === "low"}
+            onClick={() => runScenario("low")}
+          >
+            {ti.scen_bear}
+          </button>
+          <button
+            type="button"
+            data-on={scen === "base"}
+            onClick={() => runScenario("base")}
+          >
+            {ti.scen_base}
+          </button>
+          <button
+            type="button"
+            data-on={scen === "high"}
+            onClick={() => runScenario("high")}
+          >
+            {ti.scen_bull}
+          </button>
         </div>
-        <p className="note">{tv.inv_note(fmtMoney(budget))}</p>
+        <p className="scen-hint">{ti.scen_hint}</p>
+        <p className="scen-read">
+          {ti.scen_read(
+            inputs.revisitsPerCustomer.toFixed(1),
+            fmtPct(inputs.incFirst, 0),
+            fmtPct(inputs.incRevisit, 0),
+          )}
+        </p>
+      </section>
+
+      {/* viral surge (promoted from advanced) */}
+      <ViralSpike />
+
+      {/* advanced: deep stress tests only */}
+      <section className="beat adv-section">
+        <button
+          type="button"
+          className="adv-toggle2"
+          data-open={adv}
+          onClick={() => setAdv((v) => !v)}
+        >
+          <span className="adv-tt">
+            <span className="adv-t">{tt.advTitle}</span>
+            <span className="adv-d">{tt.advSub}</span>
+          </span>
+          <span className="cat-chev">{adv ? "−" : "+"}</span>
+        </button>
+        {adv && (
+          <div className="adv-body">
+            <StressLab />
+            <Fraud result={r} />
+          </div>
+        )}
       </section>
     </>
   );
@@ -242,32 +295,6 @@ function KStat({
     <div title={hint}>
       <div className={"kstat-num" + (accent ? " fig-accent" : "")}>{n}</div>
       <div className="kstat-lab">{l}</div>
-    </div>
-  );
-}
-
-function CBar({
-  label,
-  value,
-  max,
-  tag,
-  best,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  tag: string;
-  best?: boolean;
-}) {
-  const pct = Math.max(3, (value / max) * 100);
-  return (
-    <div className={"cbar" + (best ? " cbar-best" : "")}>
-      <span className="cbar-l">{label}</span>
-      <span className="cbar-track">
-        <span className="cbar-fill" style={{ width: pct + "%" }} />
-      </span>
-      <span className="cbar-v">{fmtMoney(value)}</span>
-      <span className="cbar-tag">{tag}</span>
     </div>
   );
 }

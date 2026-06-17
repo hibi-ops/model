@@ -10,6 +10,7 @@ export function Dial({
   display,
   assumption,
   hint,
+  subhint,
 }: {
   label: string;
   value: number;
@@ -20,6 +21,7 @@ export function Dial({
   display: string;
   assumption?: boolean;
   hint?: string;
+  subhint?: string;
 }) {
   return (
     <div className="dial" title={hint}>
@@ -43,6 +45,8 @@ export function Dial({
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
       />
+      {/* Always show context inline — never hover-only (mobile can't hover). */}
+      {(subhint ?? hint) && <p className="dial-sub">{subhint ?? hint}</p>}
     </div>
   );
 }

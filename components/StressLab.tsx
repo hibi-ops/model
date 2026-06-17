@@ -9,6 +9,7 @@ import { runMonteCarlo, tornado } from "@/lib/model/montecarlo";
 export default function StressLab() {
   const { lang, inputs } = useModel();
   const t = STR[lang].stress as Record<string, string>;
+  const tr = STR[lang].read;
   const mc = useMemo(() => runMonteCarlo(inputs, 500), [inputs]);
   const torn = useMemo(() => tornado(inputs), [inputs]);
 
@@ -51,9 +52,13 @@ export default function StressLab() {
           <div className="dist-lab">{t.p90}</div>
         </div>
       </div>
+      <p className="read">{tr.dist}</p>
 
       <p className="beat-eye" style={{ margin: "30px 0 14px" }}>
         {t.tornado}
+      </p>
+      <p className="read" style={{ marginTop: 0, marginBottom: 14 }}>
+        {tr.tornado}
       </p>
       <div className="torn">
         {torn.map((b) => {

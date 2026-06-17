@@ -60,14 +60,20 @@ export interface ScaleParams {
   annualChurn: number;
   rampFirstYear: number;
   years: number;
+  cityCorridors: number;
+  usStorefronts: number; // addressable US shops in Hibi's categories (soft estimate ✎)
+  penetration: number; // share of those shops captured — the underwritable belief
 }
 const defaultScale: ScaleParams = {
   storesPerStreet: 40,
   startStreets: 1,
-  streetsPerYear: 2,
+  streetsPerYear: 4,
   annualChurn: 0.18,
   rampFirstYear: 0.6,
   years: 5,
+  cityCorridors: 200,
+  usStorefronts: 1_200_000,
+  penetration: 0.03,
 };
 
 interface State {

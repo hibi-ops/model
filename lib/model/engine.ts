@@ -48,7 +48,7 @@ export function computeModel(input: ModelInputs): ModelResult {
   const firstComm = curveAt(input.takeCurve, 0) * input.avgCheck;
   const firstFee = input.feePct * firstComm + input.feeFixed;
   const firstCostPerNew =
-    firstComm + curveAt(input.discountCurve, 0) + firstFee;
+    firstComm + curveAt(input.discountCurve, 0) + firstFee; // visit-1 all-in acquisition cost
   let budgetCapped = false;
   if (input.budgetCap != null && firstCostPerNew > 0) {
     const maxNew = input.budgetCap / firstCostPerNew;
@@ -60,13 +60,17 @@ export function computeModel(input: ModelInputs): ModelResult {
 
   const rows: VisitRow[] = [];
   let cumPerCust = 0;
+  let cumPerCustIncr = 0;
   let totalCommission = 0;
   let gmv = 0;
   let incGmv = 0;
   let merchantTotalCost = 0;
   let creatorRevenue = 0;
+  let creatorRevenueIncremental = 0;
   let hibiRevenue = 0;
+  let effectiveRevisits = 0;
   let breakevenVisit: number | null = null;
+  let breakevenVisitIncremental: number | null = null;
 
   for (let k = 1; k <= maxV; k++) {
     const customers = nNew * Math.pow(r, k - 1);
@@ -100,11 +104,26 @@ export function computeModel(input: ModelInputs): ModelResult {
     const creatorRev = commission * split;
     const hibiRev = commission * (1 - split);
 
+    // Incrementality at this visit: the share of these customers who would NOT
+    // have come without Hibi. Used to show an honest "driven by you" view next
+    // to the full one — costs are still paid in full, only the margin is weighted.
+    const incK = k === 1 ? input.incFirst : input.incRevisit;
+
     // Single-customer net contribution (drives the breakeven point).
     const perCustNet =
       spend * (1 - input.cogsPct) - commPerCust - discPerCust - feePerCust;
     cumPerCust += perCustNet;
     if (breakevenVisit == null && cumPerCust >= 0) breakevenVisit = k;
+
+    // Same net, but only the incremental slice of gross margin counts.
+    const perCustNetIncr =
+      spend * (1 - input.cogsPct) * incK -
+      commPerCust -
+      discPerCust -
+      feePerCust;
+    cumPerCustIncr += perCustNetIncr;
+    if (breakevenVisitIncremental == null && cumPerCustIncr >= 0)
+      breakevenVisitIncremental = k;
 
     rows.push({
       visit: k,
@@ -121,14 +140,18 @@ export function computeModel(input: ModelInputs): ModelResult {
       hibiRevenue: hibiRev,
       perCustomerNet: perCustNet,
       cumPerCustomerNet: cumPerCust,
+      perCustomerNetIncremental: perCustNetIncr,
+      cumPerCustomerNetIncremental: cumPerCustIncr,
     });
 
     totalCommission += commission;
     gmv += rowGmv;
-    incGmv += rowGmv * (k === 1 ? input.incFirst : input.incRevisit);
+    incGmv += rowGmv * incK;
     merchantTotalCost += merchantCost;
     creatorRevenue += creatorRev;
+    creatorRevenueIncremental += creatorRev * incK;
     hibiRevenue += hibiRev;
+    if (k > 1) effectiveRevisits += Math.pow(r, k - 1);
   }
 
   const incNewCustomers = nNew * input.incFirst;
@@ -149,7 +172,11 @@ export function computeModel(input: ModelInputs): ModelResult {
     netTotal: grossMarginTotal - merchantTotalCost,
     netIncremental: grossMarginIncremental - merchantTotalCost,
     breakevenVisit,
+    breakevenVisitIncremental,
+    firstCostPerNew,
+    effectiveRevisits,
     creatorRevenue,
+    creatorRevenueIncremental,
     creatorRevenuePerNewCustomer: nNew > 0 ? creatorRevenue / nNew : 0,
     hibiRevenue,
     totalCommission,

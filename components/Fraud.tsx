@@ -52,6 +52,7 @@ export default function Fraud({ result: r }: { result: ModelResult }) {
           <span className="fraud-lab">{t.leaked}</span>
         </div>
       </div>
+      <p className="read">{STR[lang].read.fraud}</p>
 
       <p className="lead" style={{ marginTop: 18 }}>
         {t.leak(fmtMoney(f.leakedCost), fmtPct(f.leakageRate))} ·{" "}
