@@ -20,12 +20,16 @@
 
 /* ---------- masthead ---------- */
 .mast {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3);
-  padding: 18px clamp(20px, 5vw, 56px) 14px;
-  border-bottom: 1px solid var(--ink);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
+  padding: max(16px, calc(env(safe-area-inset-top) + 10px)) clamp(20px, 5vw, 56px) 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
   position: sticky; top: 0; z-index: 40;
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--paper) 82%, transparent),
+    color-mix(in srgb, var(--paper) 60%, transparent));
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
 }
 .mast-brand { display: flex; align-items: center; gap: 12px; }
 .mast-logo { height: 24px; width: auto; display: block; }
@@ -458,10 +462,10 @@
 @media (max-width: 860px) {
   .spread { grid-template-columns: 1fr; }
   .rail { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--line);
-    order: 2; padding-bottom: 40px; }
-  .story { order: 1; padding-bottom: 40px; }
+    order: 2; padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+  .story { order: 1; padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
   .mast-tag { display: none; }
-  .mast { flex-wrap: wrap; gap: 10px; }
+  .mast { gap: 10px; }
   .vrow-num { font-size: 34px; }
   .wf { height: 150px; }
   .wf-val, .wf-lab { font-size: 9px; }
@@ -469,4 +473,141 @@
   .comp { grid-template-columns: 1fr; }
   .torn-lab { font-size: 11px; }
   .torn-v { font-size: 10px; }
+}
+
+/* ============================================================
+   iOS-26 Liquid Glass dock — floating audience switcher, bottom-centre
+   ============================================================ */
+.glass-dock {
+  --glass-tint: rgba(255,255,255,0.52);
+  --glass-tint-2: rgba(255,255,255,0.26);
+  --glass-rim: rgba(255,255,255,0.95);
+  --glass-rim-lo: rgba(255,255,255,0.10);
+  --glass-base-shade: rgba(108,108,128,0.26);
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 60;
+  display: flex; gap: 5px; padding: 6px;
+  border-radius: 29px; isolation: isolate;
+  /* stronger refraction: heavier blur, more saturation + contrast */
+  background: linear-gradient(180deg, var(--glass-tint), var(--glass-tint-2));
+  -webkit-backdrop-filter: blur(32px) saturate(230%) contrast(1.08) brightness(1.04);
+  backdrop-filter: blur(32px) saturate(230%) contrast(1.08) brightness(1.04);
+  box-shadow:
+    0 28px 60px -22px rgba(21,20,26,0.44),   /* soft grounding shadow */
+    0 9px 24px -12px rgba(21,20,26,0.20),     /* contact shadow */
+    inset 0 1.5px 1px var(--glass-rim),       /* top rim light */
+    inset 0 -16px 26px -18px var(--glass-base-shade); /* depth at the base */
+  animation: dock-rise .7s var(--ease) both;
+}
+@keyframes dock-rise {
+  from { opacity: 0; transform: translate(-50%, 26px) scale(.96); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+/* chromatic edge light — an iridescent prism rim (sky → pink → orange) */
+.glass-dock::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+  padding: 1.3px;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--sky) 78%, white),
+    var(--glass-rim) 20%,
+    color-mix(in srgb, var(--pink) 60%, white) 46%,
+    var(--glass-rim-lo) 62%,
+    color-mix(in srgb, var(--orange) 70%, white) 88%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: .9;
+}
+/* soft accent under-glow that follows the active audience */
+.glass-dock::before {
+  content: ""; position: absolute; inset: -3px; border-radius: 32px; z-index: -1; pointer-events: none;
+  background: radial-gradient(62% 130% at 50% 116%,
+    color-mix(in srgb, var(--accent) 60%, transparent), transparent 72%);
+  filter: blur(13px); opacity: .55;
+  transition: background .4s var(--ease);
+}
+/* specular sheen across the top */
+.dock-sheen {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: radial-gradient(115% 82% at 50% -26%, rgba(255,255,255,0.72), transparent 60%);
+  mix-blend-mode: screen;
+}
+/* the sliding glass chip that glides under the active segment */
+.dock-pill {
+  position: absolute; top: 6px; bottom: 6px; left: 0; z-index: 1;
+  border-radius: 23px; pointer-events: none;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 16%, var(--chip-base, rgba(255,255,255,0.94))),
+    color-mix(in srgb, var(--accent) 8%, var(--chip-base-2, rgba(255,255,255,0.72))));
+  box-shadow:
+    inset 0 1px 1px var(--glass-rim),
+    inset 0 -1.5px 4px -1px color-mix(in srgb, var(--accent) 24%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--accent) 50%, transparent);
+  transition: opacity .3s var(--ease), background .35s var(--ease), box-shadow .35s var(--ease);
+}
+.glass-dock[data-glide="true"] .dock-pill {
+  transition:
+    transform .46s cubic-bezier(.34,1.3,.5,1),
+    width .46s cubic-bezier(.34,1.3,.5,1),
+    opacity .3s var(--ease), background .35s var(--ease), box-shadow .35s var(--ease);
+}
+.dock-btn {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 76px; padding: 9px 16px 8px;
+  border: none; background: transparent; cursor: pointer; border-radius: 23px;
+  color: var(--gray-s);
+  font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: .015em;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .3s var(--ease), transform .18s var(--ease);
+}
+.dock-ico { width: 23px; height: 23px; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+.dock-btn:hover { color: var(--ink); }
+.dock-btn:active { transform: scale(.95); }
+.dock-btn[data-on="true"] { color: var(--accent); }
+.dock-btn[data-on="true"] .dock-ico { transform: translateY(-1.5px) scale(1.08); }
+
+/* graceful fallback where backdrop-filter is unavailable */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-dock { background: color-mix(in srgb, var(--snow) 94%, transparent); }
+  .mast { background: color-mix(in srgb, var(--paper) 96%, transparent); }
+}
+@media (max-width: 380px) {
+  .dock-btn { min-width: 0; flex: 1; padding: 8px 8px 7px; }
+  .glass-dock { left: 12px; right: 12px; transform: none; }
+  @keyframes dock-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+}
+
+/* ============================================================
+   Dark mode — dark Liquid Glass + brighter audience accents
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  /* brighter neon accents read better on a dark canvas */
+  .mag.aud-merchant { --accent: var(--green); }
+  .mag.aud-investor { --accent: var(--sky); }
+  .mag.aud-creator  { --accent: var(--orange); }
+
+  .mast {
+    border-bottom-color: color-mix(in srgb, white 10%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+
+  .glass-dock {
+    --glass-tint: rgba(46,46,56,0.52);
+    --glass-tint-2: rgba(28,28,36,0.34);
+    --glass-rim: rgba(255,255,255,0.42);
+    --glass-rim-lo: rgba(255,255,255,0.05);
+    --glass-base-shade: rgba(0,0,0,0.42);
+    --chip-base: rgba(72,72,84,0.85);
+    --chip-base-2: rgba(54,54,66,0.6);
+    box-shadow:
+      0 30px 64px -22px rgba(0,0,0,0.7),
+      0 10px 26px -12px rgba(0,0,0,0.5),
+      inset 0 1.5px 1px var(--glass-rim),
+      inset 0 -16px 26px -18px var(--glass-base-shade);
+  }
+  .dock-sheen { background: radial-gradient(115% 82% at 50% -26%, rgba(255,255,255,0.30), transparent 60%); }
+  .dock-btn { color: var(--gray-s); }
+
+  /* keep the offer slider thumb / range visible on dark */
+  .tmpl { background: var(--paper-2); }
 }
